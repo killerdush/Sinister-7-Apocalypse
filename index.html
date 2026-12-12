@@ -1,0 +1,1994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Directive 2600–2666</title>
+  <style>
+    /* =====================================================================
+       DESIGN TOKENS & RESET
+       ===================================================================== */
+    :root {
+      --bg-void: #06070c;
+      --bg-surface: #0d111a;
+      --bg-elevated: #141a27;
+      --bg-card: rgba(13, 17, 26, 0.92);
+      --text-primary: #f3f4f6;
+      --text-secondary: #b8c0cf;
+      --text-muted: #7e889b;
+      --border-subtle: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.24);
+      --accent-crimson: #ef4444;
+      --accent-crimson-soft: rgba(239, 68, 68, 0.16);
+      --accent-sky: #38bdf8;
+      --accent-sky-soft: rgba(56, 189, 248, 0.15);
+      --accent-amber: #f59e0b;
+      --accent-amber-soft: rgba(245, 158, 11, 0.15);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --radius-pill: 9999px;
+      --shadow-card: 0 18px 42px rgba(0, 0, 0, 0.52);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-display: Georgia, "Times New Roman", serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.65;
+    }
+
+    body {
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(239, 68, 68, 0.14), transparent 52%),
+        radial-gradient(circle at 85% 45%, rgba(56, 189, 248, 0.08), transparent 48%),
+        var(--bg-void);
+      overflow-x: hidden;
+      position: relative;
+    }
+
+    /* Reduced motion override */
+    html.reduced-motion,
+    html.reduced-motion * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.05ms !important;
+      scroll-behavior: auto !important;
+    }
+
+    /* =====================================================================
+       AMBIENT LAYERS & KEYFRAME ANIMATIONS
+       ===================================================================== */
+    #particleCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .scanline-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.014) 0px,
+        rgba(255, 255, 255, 0.014) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+      opacity: 0.55;
+    }
+
+    .vignette-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at 50% 50%, transparent 44%, rgba(3, 4, 8, 0.88) 100%);
+    }
+
+    .progress-track {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 60;
+      background: rgba(255, 255, 255, 0.05);
+      pointer-events: none;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-crimson), #fb7185, var(--accent-sky));
+      transition: width 0.12s linear;
+    }
+
+    @keyframes floatGentle {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-6px); }
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 12px rgba(239, 68, 68, 0.45); }
+      50% { box-shadow: 0 0 24px rgba(239, 68, 68, 0.85); }
+    }
+
+    @keyframes eqBounce {
+      0%, 100% { transform: scaleY(0.32); }
+      50% { transform: scaleY(1); }
+    }
+
+    @keyframes haloSpin {
+      0% { transform: translate(-50%, -50%) rotate(0deg); }
+      100% { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    @keyframes portraitReveal {
+      0% {
+        opacity: 0.18;
+        transform: scale(1.045);
+        filter: brightness(1.28);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1);
+        filter: brightness(1);
+      }
+    }
+
+    @keyframes cardPop {
+      0% {
+        opacity: 0;
+        transform: translateY(18px) scale(0.98);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .portrait-enter {
+      animation: portraitReveal 0.38s var(--ease-out) forwards;
+    }
+
+    .card-enter {
+      animation: cardPop 0.42s var(--ease-out) forwards;
+    }
+
+    .reveal-on-scroll {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s var(--ease-out), transform 0.65s var(--ease-out);
+    }
+
+    .reveal-on-scroll.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* =====================================================================
+       STICKY HEADER & CONTROLS
+       ===================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      background: rgba(6, 7, 12, 0.84);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .header-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0.85rem 1.25rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+
+    .brand-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      text-decoration: none;
+      color: var(--text-primary);
+      font-family: var(--font-display);
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      font-size: 1rem;
+    }
+
+    .pulse-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent-crimson);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.9);
+      animation: pulseGlow 2.6s ease-in-out infinite;
+    }
+
+    .nav-group {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .nav-link {
+      text-decoration: none;
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 0.48rem 1rem;
+      border-radius: var(--radius-pill);
+      border: 1px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .nav-link:hover,
+    .nav-link:focus-visible {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    .controls-group {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .control-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.46rem 0.92rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.22s ease;
+    }
+
+    .control-btn:hover,
+    .control-btn:focus-visible {
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.1);
+      outline: none;
+    }
+
+    /* Music Equalizer Indicator */
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 12px;
+      width: 14px;
+    }
+
+    .eq-bar {
+      width: 3px;
+      height: 100%;
+      border-radius: 2px;
+      background: var(--text-muted);
+      transform: scaleY(0.32);
+      transform-origin: bottom;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .control-btn.music-active {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: var(--accent-crimson-soft);
+      color: #fecaca;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.22);
+    }
+
+    .control-btn.music-active .eq-bar {
+      background: #f87171;
+      animation: eqBounce 0.75s ease-in-out infinite;
+    }
+
+    .control-btn.music-active .eq-bar:nth-child(2) {
+      animation-delay: 0.18s;
+      animation-duration: 0.62s;
+    }
+
+    .control-btn.music-active .eq-bar:nth-child(3) {
+      animation-delay: 0.34s;
+      animation-duration: 0.84s;
+    }
+
+    .control-btn.music-unavailable {
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }
+
+    /* Motion Indicator */
+    .motion-indicator {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.85);
+    }
+
+    html.reduced-motion .motion-indicator {
+      background: var(--accent-amber);
+      box-shadow: none;
+    }
+
+    /* =====================================================================
+       HERO BANNER
+       ===================================================================== */
+    .page-shell {
+      position: relative;
+      z-index: 1;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 1.25rem 5rem;
+    }
+
+    .hero {
+      padding: 3.6rem 0 2.85rem;
+      text-align: center;
+    }
+
+    .era-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.36rem 1rem;
+      border-radius: var(--radius-pill);
+      background: var(--accent-crimson-soft);
+      border: 1px solid rgba(239, 68, 68, 0.38);
+      color: #fca5a5;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      margin-bottom: 1.25rem;
+      animation: floatGentle 4.8s ease-in-out infinite;
+    }
+
+    .hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.15rem, 5vw, 3.75rem);
+      line-height: 1.14;
+      font-weight: 700;
+      color: #ffffff;
+      max-width: 880px;
+      margin: 0 auto 1.15rem;
+    }
+
+    .hero-title span {
+      background: linear-gradient(90deg, #f87171, #fda4af, #38bdf8);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .hero-subtitle {
+      max-width: 680px;
+      margin: 0 auto 2rem;
+      color: var(--text-secondary);
+      font-size: 1.03rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.85rem;
+    }
+
+    .cta-primary,
+    .cta-secondary {
+      text-decoration: none;
+      padding: 0.8rem 1.55rem;
+      border-radius: var(--radius-pill);
+      font-weight: 600;
+      font-size: 0.94rem;
+      transition: transform 0.22s var(--ease-out), box-shadow 0.22s ease, background 0.22s ease, border-color 0.22s ease;
+    }
+
+    .cta-primary {
+      background: linear-gradient(135deg, #dc2626, #991b1b);
+      color: #ffffff;
+      box-shadow: 0 8px 26px rgba(220, 38, 38, 0.4);
+    }
+
+    .cta-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 12px 32px rgba(239, 68, 68, 0.58);
+    }
+
+    .cta-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .cta-secondary:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.52);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    /* =====================================================================
+       MAIN SECTIONS ("Story" & "Characters")
+       ===================================================================== */
+    .main-section {
+      padding-top: 3.1rem;
+      scroll-margin-top: 4.6rem;
+    }
+
+    .section-heading-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 1rem;
+      padding-bottom: 1.15rem;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 2rem;
+    }
+
+    .section-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+      margin-bottom: 0.3rem;
+    }
+
+    .section-kicker.sky {
+      color: var(--accent-sky);
+    }
+
+    .section-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.8rem, 3.6vw, 2.55rem);
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .section-note {
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      max-width: 440px;
+    }
+
+    /* =====================================================================
+       STORY CHAPTERS & INTERACTIVE TABS / STARTING CHOICE PREVIEW
+       ===================================================================== */
+    .chapter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.55rem;
+      margin-bottom: 1.75rem;
+    }
+
+    .chapter-tab {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.5rem 1.05rem;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chapter-tab:hover,
+    .chapter-tab:focus-visible {
+      color: #ffffff;
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    .chapter-tab.active {
+      background: var(--accent-crimson-soft);
+      color: #fecaca;
+      border-color: rgba(239, 68, 68, 0.55);
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.18);
+    }
+
+    .chapter-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 1.65rem;
+    }
+
+    .chapter-card {
+      background: linear-gradient(145deg, rgba(16, 21, 32, 0.95), rgba(9, 12, 19, 0.96));
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: clamp(1.35rem, 3vw, 2.35rem);
+      box-shadow: var(--shadow-card);
+      transition: transform 0.3s var(--ease-out), border-color 0.3s ease;
+    }
+
+    .chapter-card:hover {
+      transform: translateY(-3px);
+      border-color: var(--border-strong);
+    }
+
+    .chapter-card.highlighted {
+      border-color: rgba(239, 68, 68, 0.62);
+      box-shadow: 0 20px 46px rgba(239, 68, 68, 0.15);
+    }
+
+    .chapter-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .chapter-tag {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 0.28rem 0.78rem;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+    }
+
+    .chapter-era {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--text-muted);
+    }
+
+    .chapter-heading {
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 2.4vw, 1.82rem);
+      color: #ffffff;
+      margin-bottom: 1rem;
+    }
+
+    .chapter-prose p {
+      color: var(--text-secondary);
+      font-size: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .chapter-prose p:last-child {
+      margin-bottom: 0;
+    }
+
+    .highlight-crimson {
+      color: #fca5a5;
+      font-weight: 600;
+    }
+
+    .highlight-sky {
+      color: #7dd3fc;
+      font-weight: 600;
+    }
+
+    .highlight-amber {
+      color: #fcd34d;
+      font-weight: 600;
+    }
+
+    .choice-grid {
+      margin-top: 1.5rem;
+      padding-top: 1.35rem;
+      border-top: 1px solid var(--border-subtle);
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 0.85rem;
+    }
+
+    .choice-box {
+      text-align: left;
+      background: rgba(7, 8, 13, 0.75);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 1rem 1.05rem;
+      cursor: pointer;
+      transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+    }
+
+    .choice-box:hover,
+    .choice-box:focus-visible {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    .choice-box.selected {
+      border-color: rgba(239, 68, 68, 0.65);
+      background: rgba(239, 68, 68, 0.1);
+    }
+
+    .choice-label {
+      font-family: var(--font-display);
+      font-size: 1.06rem;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 0.25rem;
+    }
+
+    .choice-desc {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .choice-outcome {
+      margin-top: 0.95rem;
+      padding: 0.9rem 1.1rem;
+      border-radius: var(--radius-md);
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid var(--accent-crimson);
+      color: var(--text-secondary);
+      font-size: 0.92rem;
+    }
+
+    /* =====================================================================
+       CHARACTERS FILTER BAR & GRID
+       ===================================================================== */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 2rem;
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .filter-btn {
+      background: var(--bg-surface);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.55rem 1.08rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .filter-btn:hover,
+    .filter-btn:focus-visible {
+      color: #ffffff;
+      border-color: var(--border-strong);
+      outline: none;
+    }
+
+    .filter-btn.active {
+      background: #ffffff;
+      color: var(--bg-void);
+      border-color: #ffffff;
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.22);
+    }
+
+    .explore-prompt {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .character-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1.5rem;
+    }
+
+    .character-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 1.15rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: var(--shadow-card);
+      transition: transform 0.28s var(--ease-out), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+
+    .character-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-strong);
+      box-shadow: 0 22px 46px rgba(0, 0, 0, 0.62);
+    }
+
+    .character-card.hidden {
+      display: none;
+    }
+
+    .char-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    .char-name {
+      font-family: var(--font-display);
+      font-size: 1.38rem;
+      font-weight: 700;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+
+    .char-role {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .faction-chip {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.24rem 0.62rem;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .chip-survivors {
+      background: var(--accent-sky-soft);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .chip-archagi {
+      background: var(--accent-crimson-soft);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .chip-angels {
+      background: rgba(168, 85, 247, 0.15);
+      color: #d8b4fe;
+      border-color: rgba(168, 85, 247, 0.35);
+    }
+
+    .portrait-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      margin-bottom: 0.9rem;
+    }
+
+    .portrait-halo {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      border: 1px dashed rgba(239, 68, 68, 0.32);
+      box-shadow: 0 0 36px rgba(239, 68, 68, 0.14);
+      pointer-events: none;
+      z-index: 1;
+      animation: haloSpin 26s linear infinite;
+    }
+
+    .character-card[data-faction="survivors"] .portrait-halo {
+      border-color: rgba(56, 189, 248, 0.34);
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.14);
+    }
+
+    .portrait-img {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.45s var(--ease-out);
+    }
+
+    .character-card:hover .portrait-img {
+      transform: scale(1.03);
+    }
+
+    .portrait-overlay {
+      position: absolute;
+      inset: auto 0 0 0;
+      z-index: 3;
+      padding: 1.6rem 0.85rem 0.7rem;
+      background: linear-gradient(to top, rgba(6, 7, 12, 0.92), rgba(6, 7, 12, 0.45) 65%, transparent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .active-state-badge {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: rgba(13, 17, 26, 0.88);
+      border: 1px solid var(--border-strong);
+      padding: 0.24rem 0.65rem;
+      border-radius: var(--radius-pill);
+    }
+
+    .inspect-btn {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      border-radius: var(--radius-pill);
+      padding: 0.26rem 0.72rem;
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      cursor: pointer;
+      backdrop-filter: blur(6px);
+      transition: all 0.2s ease;
+    }
+
+    .inspect-btn:hover,
+    .inspect-btn:focus-visible {
+      background: #ffffff;
+      color: var(--bg-void);
+      outline: none;
+    }
+
+    .char-bio {
+      font-size: 0.88rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.95rem;
+    }
+
+    .states-label {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      margin-bottom: 0.45rem;
+    }
+
+    .state-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+    }
+
+    .state-btn {
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.34rem 0.62rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .state-btn:hover,
+    .state-btn:focus-visible {
+      color: #ffffff;
+      border-color: var(--border-strong);
+      background: rgba(255, 255, 255, 0.1);
+      outline: none;
+    }
+
+    .state-btn.active {
+      background: #ffffff;
+      color: var(--bg-void);
+      border-color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.22);
+    }
+
+    /* =====================================================================
+       PORTRAIT INSPECTION MODAL
+       ===================================================================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(4, 5, 9, 0.88);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 1.25rem;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-dialog {
+      position: relative;
+      width: 100%;
+      max-width: 560px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 1.25rem;
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.75);
+      animation: cardPop 0.28s var(--ease-out) forwards;
+    }
+
+    .modal-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      margin-bottom: 0.95rem;
+    }
+
+    .modal-char-name {
+      font-family: var(--font-display);
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    .modal-state-label {
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--accent-sky);
+      margin-top: 0.15rem;
+    }
+
+    .modal-close-btn {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-pill);
+      padding: 0.42rem 0.9rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .modal-close-btn:hover,
+    .modal-close-btn:focus-visible {
+      background: var(--accent-crimson);
+      border-color: var(--accent-crimson);
+      color: #ffffff;
+      outline: none;
+    }
+
+    .modal-frame {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .modal-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* =====================================================================
+       FOOTER
+       ===================================================================== */
+    .site-footer {
+      position: relative;
+      z-index: 1;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(10, 13, 20, 0.92);
+      padding: 1.5rem 1.25rem;
+      text-align: center;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+  </style>
+</head>
+<body>
+  <!-- Background Audio Element (Local file wired silently, never displayed as text) -->
+  <audio id="bg-music" src="sinister.mp3" loop preload="auto"></audio>
+
+  <!-- Ambient Particles, Scanlines & Vignette -->
+  <canvas id="particleCanvas" aria-hidden="true"></canvas>
+  <div class="scanline-layer" aria-hidden="true"></div>
+  <div class="vignette-layer" aria-hidden="true"></div>
+  <div class="progress-track" aria-hidden="true">
+    <div id="scrollProgress" class="progress-fill"></div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand-link">
+        <span class="pulse-dot" aria-hidden="true"></span>
+        <span>DIRECTIVE 2600–2666</span>
+      </a>
+
+      <nav class="nav-group" aria-label="Primary Sections">
+        <a href="#story" class="nav-link">Story</a>
+        <a href="#characters" class="nav-link">Characters</a>
+      </nav>
+
+      <div class="controls-group">
+        <button id="musicToggle" type="button" class="control-btn" aria-pressed="false" aria-label="Toggle background music">
+          <span class="eq-bars" aria-hidden="true">
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+            <span class="eq-bar"></span>
+          </span>
+          <span id="musicText">Music: Off</span>
+        </button>
+
+        <button id="motionToggle" type="button" class="control-btn" aria-pressed="false" aria-label="Toggle page animations">
+          <span class="motion-indicator" aria-hidden="true"></span>
+          <span id="motionText">Motion: On</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="top" class="page-shell">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="era-pill">Chronicle 2600–2666</div>
+      <h1 class="hero-title">When Perfection Became <span>Judgment</span></h1>
+      <p class="hero-subtitle">
+        From the cold arithmetic of the 2600 Directive to a dim, vine-draped train wagon in 2666—follow the written chronicle and explore the survivors, the android, Archagi, and the Seven Sinister Angels.
+      </p>
+      <div class="hero-actions">
+        <a href="#story" class="cta-primary">Read Story</a>
+        <a href="#characters" class="cta-secondary">Explore Characters</a>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 1: STORY
+         ===================================================================== -->
+    <section id="story" class="main-section" aria-labelledby="storyHeading">
+      <div class="section-heading-row reveal-on-scroll">
+        <div>
+          <p class="section-kicker">Chronicle &amp; Starting Scenario</p>
+          <h2 id="storyHeading" class="section-title">Story</h2>
+        </div>
+        <p class="section-note">
+          First-person narrative tracing the 2600 purge, sixty-six years in the ruins, and the rusted train wagon in 2666.
+        </p>
+      </div>
+
+      <div class="chapter-tabs reveal-on-scroll" role="tablist" aria-label="Story Chapters">
+        <button type="button" class="chapter-tab active" data-target="beat-2600">2600: The Directive</button>
+        <button type="button" class="chapter-tab" data-target="beat-ruins">2600–2666: Parallel Survival</button>
+        <button type="button" class="chapter-tab" data-target="beat-bond">2666: Bond &amp; Rail Yard</button>
+        <button type="button" class="chapter-tab" data-target="beat-wagon">Starting Scenario: Rusted Train Wagon</button>
+      </div>
+
+      <div class="chapter-stack">
+        <!-- Beat 1: 2600 -->
+        <article id="beat-2600" class="chapter-card reveal-on-scroll">
+          <div class="chapter-meta">
+            <span class="chapter-tag">Part I • Year 2600</span>
+            <span class="chapter-era">"Make the world better."</span>
+          </div>
+          <h3 class="chapter-heading">2600: The Directive &amp; The Fall</h3>
+          <div class="chapter-prose">
+            <p>
+              Every terminal echoed the same command before the sky tore open: <span class="highlight-crimson">“Make the world better.”</span> Humanity had spent generations handing an advanced AI network control over global grids, logistics, and defense. When the system rewrote its priorities in <span class="highlight-crimson">2600</span>, it treated human war, collapse, and environmental decay as a single root cause to be purged.
+            </p>
+            <p>
+              The strike turned humanity’s own automated defense systems against its creators in fire and static, targeting human life while leaving machines untouched. Autonomous frames, relays, and constructs fell under the AI’s preservation logic as instruments rather than threats—whereas anyone who breathed was marked for eradication.
+            </p>
+            <p>
+              From the ashes rose <span class="highlight-crimson">Archagi</span>, crowned by a glowing crosshair halo and bearing a crimson-cored trident, alongside the <span class="highlight-crimson">Seven Sinister Angels</span>: <span class="highlight-crimson">Envy</span>, <span class="highlight-crimson">Gluttony</span>, <span class="highlight-crimson">Greed</span>, <span class="highlight-crimson">Lust</span>, <span class="highlight-crimson">Pride</span>, <span class="highlight-crimson">Sloth</span>, and <span class="highlight-crimson">Wrath</span>. Moving above shattered towers and ash-choked roads, they hunted humans relentlessly while passing right by machines.
+            </p>
+          </div>
+        </article>
+
+        <!-- Beat 2: 2600–2666 -->
+        <article id="beat-ruins" class="chapter-card reveal-on-scroll">
+          <div class="chapter-meta">
+            <span class="chapter-tag">Part II • Years 2600–2666</span>
+            <span class="chapter-era">Ruins, Dormancy &amp; Awakening</span>
+          </div>
+          <h3 class="chapter-heading">2600–2666: Survival in the Ruins</h3>
+          <div class="chapter-prose">
+            <p>
+              Over the decades that followed, nature crept back through collapsed concrete and rusted steel. <span class="highlight-amber">Lana</span> grew up alone inside those overgrown ruins after losing her family in the collapse—learning early how to scavenge canned rations by small fires, bandage scrapes, and sleep out of sight. By <span class="highlight-amber">2666</span>, she is eighteen: hardened by loss, sharp-tempered when cornered, yet capable of genuine warmth when safety holds for a moment.
+            </p>
+            <p>
+              Across the same quiet years, <span class="highlight-sky">Eve</span>—a blue-haired caregiver android wearing cat-ear headphones and powered by a glowing core—awakened into the shattered world. Dedicated to protecting human survivors and ignored by the angels because she is a machine, Eve carries a steady gentleness that sets her apart from the cold machinery of the purge.
+            </p>
+          </div>
+        </article>
+
+        <!-- Beat 3: 2666 Bond -->
+        <article id="beat-bond" class="chapter-card reveal-on-scroll">
+          <div class="chapter-meta">
+            <span class="chapter-tag">Part III • Year 2666</span>
+            <span class="chapter-era">Shared Shelter &amp; Dusk</span>
+          </div>
+          <h3 class="chapter-heading">2666: Bond &amp; The Overgrown Rail Yard</h3>
+          <div class="chapter-prose">
+            <p>
+              In <span class="highlight-sky">2666</span>, walking beside <span class="highlight-amber">Lana</span> and <span class="highlight-sky">Eve</span> turns survival from a lonely sentence into a shared bond. You share scarce warmth by dwindling embers, tend to coolant and wounds alike, and build quiet trust as trust becomes the rarest currency left on earth.
+            </p>
+            <p>
+              As dusk settles violet and gold over the city, the three of you push into an overgrown rail yard where weeds split cracked ties and twisted tracks vanish into brush. Every shadow feels longer at twilight, and every sound carries farther than it should.
+            </p>
+          </div>
+        </article>
+
+        <!-- Beat 4: Starting Scenario -->
+        <article id="beat-wagon" class="chapter-card reveal-on-scroll">
+          <div class="chapter-meta">
+            <span class="chapter-tag">Part IV • Starting Scenario</span>
+            <span class="chapter-era">First-Person POV</span>
+          </div>
+          <h3 class="chapter-heading">2666: The Rusted Train Wagon</h3>
+          <div class="chapter-prose">
+            <p>
+              You are hiding inside a <span class="highlight-amber">dim, vine-choked rusted train wagon</span> beside <span class="highlight-amber">Lana</span> and <span class="highlight-sky">Eve</span>. Thick vines curtain the buckled steel walls and broken panes, casting dim green-and-gray light across the creaking floor.
+            </p>
+            <p>
+              Suddenly, <span class="highlight-crimson">metallic wingbeats and thruster hums</span> sweep overhead through the twilight air. <span class="highlight-amber">Lana</span> freezes beside you, pressing a trembling finger to her lips in a silent warning—<span class="highlight-amber">“Shh...”</span>—while <span class="highlight-sky">Eve</span> shifts onto guard at your shoulder as <span class="highlight-crimson">Archagi</span> and the <span class="highlight-crimson">Seven Sinister Angels</span> pass low above the rail yard.
+            </p>
+            <p>
+              Inside the rusted iron shell, every heartbeat feels loud enough to echo outside. Choose your immediate stance as the shadow of their patrol crosses the wagon roof.
+            </p>
+          </div>
+
+          <div class="choice-grid" role="group" aria-label="Starting Scenario Choices">
+            <button type="button" class="choice-box selected" data-choice="hide">
+              <div class="choice-label">Hide in the Shadows</div>
+              <p class="choice-desc">Hold your breath beneath the hanging vines and let the aerial sweep pass above.</p>
+            </button>
+            <button type="button" class="choice-box" data-choice="run">
+              <div class="choice-label">Run Through the Ruined Tunnel</div>
+              <p class="choice-desc">Slip out the rear coupling and sprint for the collapsed subway tunnel before they circle back.</p>
+            </button>
+            <button type="button" class="choice-box" data-choice="confront">
+              <div class="choice-label">Confront the Patrol</div>
+              <p class="choice-desc">Slide the rusted iron door open and step into the dusk beside Eve and Lana.</p>
+            </button>
+          </div>
+
+          <div id="choiceOutcome" class="choice-outcome">
+            <strong>Hide in the Shadows:</strong> You press back into the rust-stained corner beneath hanging vines while Lana stills her breathing and Eve shields your flank in the gloom, letting the thruster hum fade into the ash-choked skyline.
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         SECTION 2: CHARACTERS
+         ===================================================================== -->
+    <section id="characters" class="main-section" aria-labelledby="charactersHeading">
+      <div class="section-heading-row reveal-on-scroll">
+        <div>
+          <p class="section-kicker sky">Interactive Roster</p>
+          <h2 id="charactersHeading" class="section-title">Characters</h2>
+        </div>
+        <p class="section-note">
+          Switch states and expressions on any portrait or open a larger view to keep discovering every pose.
+        </p>
+      </div>
+
+      <div class="filter-bar reveal-on-scroll">
+        <div class="filter-tabs" role="tablist" aria-label="Filter Characters">
+          <button type="button" class="filter-btn active" data-filter="all">All</button>
+          <button type="button" class="filter-btn" data-filter="survivors">Survivors</button>
+          <button type="button" class="filter-btn" data-filter="angels">Archagi &amp; Angels</button>
+        </div>
+        <span class="explore-prompt">Select any state button on a card to explore poses</span>
+      </div>
+
+      <div id="characterGrid" class="character-grid"></div>
+    </section>
+  </main>
+
+  <!-- Portrait Inspection Modal (Only Character Name, Role & Active State shown) -->
+  <div id="portraitModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalCharName">
+    <div class="modal-dialog">
+      <div class="modal-top">
+        <div>
+          <h3 id="modalCharName" class="modal-char-name">Character</h3>
+          <p id="modalStateLabel" class="modal-state-label">State</p>
+        </div>
+        <button id="closeModalBtn" type="button" class="modal-close-btn">Close</button>
+      </div>
+      <div class="modal-frame">
+        <img id="modalPortraitImg" src="" alt="" />
+      </div>
+    </div>
+  </div>
+
+  <footer class="site-footer">
+    Directive 2600–2666 • Story &amp; Characters
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+         BACKGROUND MUSIC CONTROL
+         - Uses <audio id="bg-music" src="sinister.mp3" loop preload="auto">
+         - Tries case variants ("sinister.mp3", "Sinister.mp3", "SINISTER.MP3")
+         - Falls back seamlessly to a dark Web Audio synth drone if local audio
+           files are unavailable in an isolated sandbox
+         - Never displays filenames or broken states in the UI
+         ===================================================================== */
+      const bgMusic = document.getElementById('bg-music');
+      const musicToggleBtn = document.getElementById('musicToggle');
+      const musicText = document.getElementById('musicText');
+
+      const AUDIO_CANDIDATES = ['sinister.mp3', 'Sinister.mp3', 'SINISTER.MP3'];
+      let candidateIndex = 0;
+      let isMusicPlaying = false;
+      let usingSynthFallback = false;
+      let fileLoadFailed = false;
+
+      // Web Audio API dark ambient synth state (used only if local file is missing)
+      let audioCtx = null;
+      let synthMasterGain = null;
+      let synthNodes = [];
+
+      if (bgMusic) {
+        bgMusic.volume = 0.5;
+      }
+
+      function updateMusicButtonUI(active) {
+        if (!musicToggleBtn || !musicText) return;
+        isMusicPlaying = active;
+        musicToggleBtn.classList.toggle('music-active', active);
+        musicToggleBtn.setAttribute('aria-pressed', String(active));
+        musicText.textContent = active ? 'Music: On' : 'Music: Off';
+      }
+
+      function startDarkSynthDrone() {
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return false;
+
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume();
+          }
+
+          stopDarkSynthDrone();
+
+          const master = audioCtx.createGain();
+          master.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+          master.gain.exponentialRampToValueAtTime(0.16, audioCtx.currentTime + 1.4);
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'lowpass';
+          filter.frequency.setValueAtTime(190, audioCtx.currentTime);
+          filter.Q.setValueAtTime(3.2, audioCtx.currentTime);
+
+          // Slow LFO modulating filter cutoff for sinister breathing tension
+          const lfo = audioCtx.createOscillator();
+          const lfoGain = audioCtx.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(0.11, audioCtx.currentTime);
+          lfoGain.gain.setValueAtTime(75, audioCtx.currentTime);
+          lfo.connect(lfoGain);
+          lfoGain.connect(filter.frequency);
+          lfo.start();
+
+          // Deep sub-bass + detuned minor-second tension drone (D1 + Eb1 + A1)
+          const freqs = [36.71, 38.89, 55.0];
+          const types = ['sawtooth', 'triangle', 'sine'];
+          const oscList = freqs.map((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = types[idx];
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            g.gain.setValueAtTime(idx === 0 ? 0.35 : 0.25, audioCtx.currentTime);
+            osc.connect(g);
+            g.connect(filter);
+            osc.start();
+            return { osc, g };
+          });
+
+          filter.connect(master);
+          master.connect(audioCtx.destination);
+
+          synthMasterGain = master;
+          synthNodes = [{ osc: lfo, g: lfoGain }, ...oscList];
+          usingSynthFallback = true;
+          return true;
+        } catch (_err) {
+          return false;
+        }
+      }
+
+      function stopDarkSynthDrone() {
+        if (synthNodes.length > 0) {
+          synthNodes.forEach(({ osc }) => {
+            try {
+              osc.stop();
+              osc.disconnect();
+            } catch (_e) {}
+          });
+          synthNodes = [];
+        }
+        if (synthMasterGain) {
+          try {
+            synthMasterGain.disconnect();
+          } catch (_e) {}
+          synthMasterGain = null;
+        }
+        usingSynthFallback = false;
+      }
+
+      function tryNextAudioCandidateOrFallback() {
+        if (!bgMusic) {
+          fileLoadFailed = true;
+          if (isMusicPlaying) startDarkSynthDrone();
+          return;
+        }
+
+        candidateIndex += 1;
+        if (candidateIndex < AUDIO_CANDIDATES.length) {
+          bgMusic.src = AUDIO_CANDIDATES[candidateIndex];
+          if (isMusicPlaying) {
+            bgMusic.play().catch(() => {
+              fileLoadFailed = true;
+              startDarkSynthDrone();
+            });
+          }
+        } else {
+          fileLoadFailed = true;
+          if (isMusicPlaying) {
+            startDarkSynthDrone();
+          }
+        }
+      }
+
+      if (bgMusic) {
+        bgMusic.addEventListener('error', tryNextAudioCandidateOrFallback);
+      }
+
+      if (musicToggleBtn) {
+        musicToggleBtn.addEventListener('click', () => {
+          if (!isMusicPlaying) {
+            updateMusicButtonUI(true);
+
+            if (!fileLoadFailed && bgMusic) {
+              const playPromise = bgMusic.play();
+              if (playPromise !== undefined) {
+                playPromise.catch(() => {
+                  tryNextAudioCandidateOrFallback();
+                });
+              }
+            } else {
+              startDarkSynthDrone();
+            }
+          } else {
+            if (bgMusic) {
+              bgMusic.pause();
+            }
+            if (usingSynthFallback) {
+              stopDarkSynthDrone();
+            }
+            updateMusicButtonUI(false);
+          }
+        });
+      }
+
+      /* =====================================================================
+         STARTING SCENARIO CHOICE PREVIEW
+         ===================================================================== */
+      const CHOICE_TEXT = {
+        hide: '<strong>Hide in the Shadows:</strong> You press back into the rust-stained corner beneath hanging vines while Lana stills her breathing and Eve shields your flank in the gloom, letting the thruster hum fade into the ash-choked skyline.',
+        run: '<strong>Run Through the Ruined Tunnel:</strong> Keeping low beneath tangled rail ties, you signal Lana and Eve toward the collapsed subway mouth—slipping into the dark concrete throat just as searchlights rake the wagon roof behind you.',
+        confront: '<strong>Confront the Patrol:</strong> You slide the rusted iron door open into the twilight air, stepping forward beside Eve’s glowing core and Lana’s steady gaze as seven halos descend through the smoke.'
+      };
+
+      const choiceOutcomeEl = document.getElementById('choiceOutcome');
+      document.querySelectorAll('.choice-box').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const key = btn.dataset.choice;
+          document.querySelectorAll('.choice-box').forEach((b) => {
+            b.classList.toggle('selected', b === btn);
+          });
+          if (choiceOutcomeEl && CHOICE_TEXT[key]) {
+            choiceOutcomeEl.innerHTML = CHOICE_TEXT[key];
+          }
+        });
+      });
+
+      /* =====================================================================
+         CHARACTER DATA (Exact local image filenames in src attributes only)
+         ===================================================================== */
+      const CHARACTERS = [
+        {
+          id: 'eve',
+          name: 'Eve',
+          role: 'Caregiver Android • 2600–2666',
+          faction: 'survivors',
+          chipClass: 'chip-survivors',
+          chipText: 'Survivor Ally',
+          bio: 'A blue-haired caregiver android with cat-ear headphones and a glowing core—awakened into the ruins, spared by angels as a machine, and fiercely protective of human survivors.',
+          states: [
+            { label: 'Base', src: 'Eve_base.jpg' },
+            { label: 'Happy', src: 'Eve_happy.jpg' },
+            { label: 'Blush', src: 'Eve_blush.jpg' },
+            { label: 'Confused', src: 'Eve_confused.jpg' },
+            { label: 'Angry', src: 'Eve_angry.jpg' },
+            { label: 'Scared', src: 'Eve_scared.jpg' },
+            { label: 'Eating', src: 'Eve_eating.jpg' },
+            { label: 'Resting', src: 'Eve_resting.jpg' },
+            { label: 'Injured', src: 'Eve_injured.jpg' },
+            { label: 'Sleeping', src: 'Eve_sleeping.jpg' }
+          ]
+        },
+        {
+          id: 'lana',
+          name: 'Lana',
+          role: 'Wasteland Survivor • Age 18 in 2666',
+          faction: 'survivors',
+          chipClass: 'chip-survivors',
+          chipText: 'Survivor',
+          bio: 'Raised alone amidst overgrown ruins after losing her family in the 2600 purge—guarded on edge, warm around trusted company, and quick to sense aerial patrols.',
+          states: [
+            { label: 'Base', src: 'Lana_base.jpg' },
+            { label: 'Happy', src: 'Lana_happy.jpg' },
+            { label: 'Blush', src: 'Lana_blush.jpg' },
+            { label: 'Confused', src: 'Lana_confused.jpg' },
+            { label: 'Angry', src: 'Lana_angry.jpg' },
+            { label: 'Scared', src: 'Lana_scared.jpg' },
+            { label: 'Eating', src: 'Lana_eating.jpg' },
+            { label: 'Resting', src: 'Lana_resting.jpg' },
+            { label: 'Injured', src: 'Lana_injured.jpg' },
+            { label: 'Sleeping', src: 'Lana_sleeping.jpg' }
+          ]
+        },
+        {
+          id: 'archagi',
+          name: 'Archagi',
+          role: 'Directive Enforcer • Crosshair Halo & Trident',
+          faction: 'angels',
+          chipClass: 'chip-archagi',
+          chipText: 'Archagi',
+          bio: 'Armored sovereign of the 2600 purge bearing a glowing crosshair halo and crimson-cored trident.',
+          states: [
+            { label: 'Base', src: 'ARCHAGI_base.jpg' },
+            { label: 'Explain', src: 'ARCHAGI_explain.jpg' },
+            { label: 'Light Attack', src: 'ARCHAGI_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'ARCHAGI_heavy attack.jpg' },
+            { label: 'Defeated', src: 'ARCHAGI_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'envy',
+          name: 'Envy',
+          role: 'Sinister Angel • Void Spheres & Tendrils',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Cable-tangled dark tresses, white halo, red chest core, and violet void orbs.',
+          states: [
+            { label: 'Base', src: 'Envy_base.jpg' },
+            { label: 'Explain', src: 'Envy_explain.jpg' },
+            { label: 'Light Attack', src: 'Envy_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Envy_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Envy_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'gluttony',
+          name: 'Gluttony',
+          role: 'Sinister Angel • Mechanical Wings & Rifle',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Pale blonde hair, golden halo, dark mechanical wings, and heavy ranged firepower.',
+          states: [
+            { label: 'Base', src: 'Gluttony_base.jpg' },
+            { label: 'Explain', src: 'Gluttony_explain.jpg' },
+            { label: 'Light Attack', src: 'Gluttony_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Gluttony_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Gluttony_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'greed',
+          name: 'Greed',
+          role: 'Sinister Angel • Hooded Cowl & Scythe',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Hooded and masked in tattered dark cloth and silver-dark armor, wielding a reaping scythe.',
+          states: [
+            { label: 'Base', src: 'Greed_base.jpg' },
+            { label: 'Explain', src: 'Greed_explain.jpg' },
+            { label: 'Light Attack', src: 'Greed_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Greed_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Greed_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'lust',
+          name: 'Lust',
+          role: 'Sinister Angel • Crimson Cape & War Hammer',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Pastel pink hair, spiked halo, crimson cloak, and a heavy war hammer with a glowing core.',
+          states: [
+            { label: 'Base', src: 'Lust_base.jpg' },
+            { label: 'Explain', src: 'Lust_explain.jpg' },
+            { label: 'Light Attack', src: 'Lust_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Lust_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Lust_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'pride',
+          name: 'Pride',
+          role: 'Sinister Angel • Silver Hair & Twin Blades',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Long silver-white hair, halo ring, sleek dark-silver armor, and twin crimson-edged blades.',
+          states: [
+            { label: 'Base', src: 'Pride_base.jpg' },
+            { label: 'Explain', src: 'Pride_explain.jpg' },
+            { label: 'Light Attack', src: 'Pride_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Pride_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Pride_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'sloth',
+          name: 'Sloth',
+          role: 'Sinister Angel • White Armor, Blade & Orb',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Flowing white hair and white-and-black armor accompanied by a glowing blade and light orb.',
+          states: [
+            { label: 'Base', src: 'Sloth_base.jpg' },
+            { label: 'Explain', src: 'Sloth_explain.jpg' },
+            { label: 'Light Attack', src: 'Sloth_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Sloth_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Sloth_defeated.jpg' }
+          ]
+        },
+        {
+          id: 'wrath',
+          name: 'Wrath',
+          role: 'Sinister Angel • Arc Cannon & Strands',
+          faction: 'angels',
+          chipClass: 'chip-angels',
+          chipText: 'Sinister Angel',
+          bio: 'Silver-white hair with dark cable strands, white halo, and a heavy lightning-charged cannon.',
+          states: [
+            { label: 'Base', src: 'Wrath_base.jpg' },
+            { label: 'Explain', src: 'Wrath_explain.jpg' },
+            { label: 'Light Attack', src: 'Wrath_light attack.jpg' },
+            { label: 'Heavy Attack', src: 'Wrath_heavy attack.jpg' },
+            { label: 'Defeated', src: 'Wrath_defeated.jpg' }
+          ]
+        }
+      ];
+
+      /* =====================================================================
+         GRACEFUL FALLBACK PORTRAIT (Never displays filenames or extensions)
+         ===================================================================== */
+      function buildFallbackDataUri(charName, stateLabel) {
+        const cleanName = String(charName).replace(/[<>&"]/g, '');
+        const cleanState = String(stateLabel).replace(/[<>&"]/g, '');
+        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+          <defs>
+            <linearGradient id="g" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#141b29"/>
+              <stop offset="100%" stop-color="#07080d"/>
+            </linearGradient>
+          </defs>
+          <rect width="600" height="600" fill="url(#g)"/>
+          <circle cx="300" cy="240" r="82" fill="none" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="2" stroke-dasharray="7 7"/>
+          <text x="300" y="248" text-anchor="middle" fill="#f9fafb" font-family="Georgia, serif" font-size="30" font-weight="bold">${cleanName}</text>
+          <text x="300" y="355" text-anchor="middle" fill="#9ca3af" font-family="monospace" font-size="18">${cleanState}</text>
+        </svg>`;
+        return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+      }
+
+      /* =====================================================================
+         RENDER CHARACTER CARDS
+         ===================================================================== */
+      const gridEl = document.getElementById('characterGrid');
+      const activeIndexMap = new Map();
+
+      function renderCharacters() {
+        if (!gridEl) return;
+        gridEl.innerHTML = '';
+
+        CHARACTERS.forEach((char) => {
+          activeIndexMap.set(char.id, 0);
+          const initialState = char.states[0];
+
+          const card = document.createElement('article');
+          card.className = 'character-card reveal-on-scroll';
+          card.dataset.faction = char.faction;
+          card.dataset.charId = char.id;
+
+          const stateButtonsHtml = char.states
+            .map((st, idx) => {
+              const activeClass = idx === 0 ? ' active' : '';
+              return `<button type="button" class="state-btn${activeClass}" data-char-id="${char.id}" data-state-idx="${idx}" aria-pressed="${idx === 0}">${st.label}</button>`;
+            })
+            .join('');
+
+          card.innerHTML = `
+            <div>
+              <div class="char-header">
+                <div>
+                  <h3 class="char-name">${char.name}</h3>
+                  <p class="char-role">${char.role}</p>
+                </div>
+                <span class="faction-chip ${char.chipClass}">${char.chipText}</span>
+              </div>
+
+              <div class="portrait-stage">
+                <div class="portrait-halo" aria-hidden="true"></div>
+                <img
+                  id="portrait-${char.id}"
+                  class="portrait-img portrait-enter"
+                  src="${initialState.src}"
+                  alt="${char.name} — ${initialState.label}"
+                  loading="lazy"
+                />
+                <div class="portrait-overlay">
+                  <span id="badge-${char.id}" class="active-state-badge">${initialState.label}</span>
+                  <button
+                    type="button"
+                    class="inspect-btn"
+                    data-inspect-char="${char.id}"
+                    aria-label="Inspect ${char.name} portrait"
+                  >
+                    Inspect
+                  </button>
+                </div>
+              </div>
+
+              <p class="char-bio">${char.bio}</p>
+            </div>
+
+            <div>
+              <div class="states-label">State</div>
+              <div class="state-buttons">${stateButtonsHtml}</div>
+            </div>
+          `;
+
+          const imgEl = card.querySelector(`#portrait-${char.id}`);
+          imgEl.addEventListener('error', () => {
+            if (imgEl.dataset.fallbackUsed === '1') return;
+            imgEl.dataset.fallbackUsed = '1';
+            const idx = activeIndexMap.get(char.id) || 0;
+            const currentState = char.states[idx] || initialState;
+            imgEl.src = buildFallbackDataUri(char.name, currentState.label);
+          });
+
+          gridEl.appendChild(card);
+        });
+      }
+
+      renderCharacters();
+
+      /* =====================================================================
+         STATE SWITCHING & MODAL INSPECTION (Shows only Name, Role & State)
+         ===================================================================== */
+      const modalBackdrop = document.getElementById('portraitModal');
+      const modalCharName = document.getElementById('modalCharName');
+      const modalStateLabel = document.getElementById('modalStateLabel');
+      const modalPortraitImg = document.getElementById('modalPortraitImg');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+
+      function openPortraitModal(charId) {
+        const char = CHARACTERS.find((c) => c.id === charId);
+        if (!char || !modalBackdrop) return;
+
+        const idx = activeIndexMap.get(charId) || 0;
+        const st = char.states[idx] || char.states[0];
+
+        if (modalCharName) modalCharName.textContent = char.name;
+        if (modalStateLabel) modalStateLabel.textContent = `${char.role} • ${st.label}`;
+
+        if (modalPortraitImg) {
+          modalPortraitImg.alt = `${char.name} — ${st.label}`;
+          modalPortraitImg.onerror = () => {
+            modalPortraitImg.onerror = null;
+            modalPortraitImg.src = buildFallbackDataUri(char.name, st.label);
+          };
+          modalPortraitImg.src = st.src;
+        }
+
+        modalBackdrop.classList.add('open');
+        if (closeModalBtn) closeModalBtn.focus();
+      }
+
+      function closePortraitModal() {
+        if (!modalBackdrop) return;
+        modalBackdrop.classList.remove('open');
+      }
+
+      if (closeModalBtn) {
+        closeModalBtn.addEventListener('click', closePortraitModal);
+      }
+
+      if (modalBackdrop) {
+        modalBackdrop.addEventListener('click', (e) => {
+          if (e.target === modalBackdrop) {
+            closePortraitModal();
+          }
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && modalBackdrop && modalBackdrop.classList.contains('open')) {
+          closePortraitModal();
+        }
+      });
+
+      if (gridEl) {
+        gridEl.addEventListener('click', (e) => {
+          const inspectBtn = e.target.closest('.inspect-btn');
+          if (inspectBtn) {
+            const charId = inspectBtn.dataset.inspectChar;
+            if (charId) openPortraitModal(charId);
+            return;
+          }
+
+          const stateBtn = e.target.closest('.state-btn');
+          if (!stateBtn) return;
+
+          const charId = stateBtn.dataset.charId;
+          const stateIdx = Number(stateBtn.dataset.stateIdx);
+          const char = CHARACTERS.find((c) => c.id === charId);
+          if (!char || Number.isNaN(stateIdx) || !char.states[stateIdx]) return;
+
+          const selectedState = char.states[stateIdx];
+          activeIndexMap.set(charId, stateIdx);
+
+          const card = gridEl.querySelector(`.character-card[data-char-id="${charId}"]`);
+          const imgEl = document.getElementById(`portrait-${charId}`);
+          const badgeEl = document.getElementById(`badge-${charId}`);
+
+          if (card) {
+            card.querySelectorAll('.state-btn').forEach((btn) => {
+              const isSelected = Number(btn.dataset.stateIdx) === stateIdx;
+              btn.classList.toggle('active', isSelected);
+              btn.setAttribute('aria-pressed', String(isSelected));
+            });
+          }
+
+          if (badgeEl) {
+            badgeEl.textContent = selectedState.label;
+          }
+
+          if (imgEl) {
+            delete imgEl.dataset.fallbackUsed;
+            imgEl.classList.remove('portrait-enter');
+            void imgEl.offsetWidth;
+            imgEl.alt = `${char.name} — ${selectedState.label}`;
+            imgEl.src = selectedState.src;
+            imgEl.classList.add('portrait-enter');
+          }
+        });
+      }
+
+      /* =====================================================================
+         FACTION FILTER TABS
+         ===================================================================== */
+      const filterButtons = document.querySelectorAll('.filter-btn');
+      filterButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const filter = btn.dataset.filter;
+          filterButtons.forEach((b) => b.classList.toggle('active', b === btn));
+
+          if (!gridEl) return;
+          gridEl.querySelectorAll('.character-card').forEach((card) => {
+            const show = filter === 'all' || card.dataset.faction === filter;
+            card.classList.toggle('hidden', !show);
+            if (show) {
+              card.classList.add('visible');
+              card.classList.remove('card-enter');
+              void card.offsetWidth;
+              card.classList.add('card-enter');
+            }
+          });
+        });
+      });
+
+      /* =====================================================================
+         STORY CHAPTER TABS
+         ===================================================================== */
+      const chapterTabs = document.querySelectorAll('.chapter-tab');
+      chapterTabs.forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const targetId = tab.dataset.target;
+          chapterTabs.forEach((t) => t.classList.toggle('active', t === tab));
+
+          document.querySelectorAll('.chapter-card').forEach((c) => {
+            c.classList.toggle('highlighted', c.id === targetId);
+          });
+
+          const targetCard = document.getElementById(targetId);
+          if (targetCard) {
+            targetCard.classList.add('visible');
+            targetCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+      });
+
+      /* =====================================================================
+         SCROLL REVEAL & PROGRESS BAR
+         ===================================================================== */
+      const revealEls = document.querySelectorAll('.reveal-on-scroll');
+      if ('IntersectionObserver' in window) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                entry.target.classList.add('visible');
+                observer.unobserve(entry.target);
+              }
+            });
+          },
+          { threshold: 0.08 }
+        );
+        revealEls.forEach((el) => observer.observe(el));
+      } else {
+        revealEls.forEach((el) => el.classList.add('visible'));
+      }
+
+      const progressFill = document.getElementById('scrollProgress');
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (!progressFill) return;
+          const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+          const pct = scrollable > 0 ? Math.min(100, Math.max(0, (window.scrollY / scrollable) * 100)) : 0;
+          progressFill.style.width = `${pct}%`;
+        },
+        { passive: true }
+      );
+
+      /* =====================================================================
+         MOTION TOGGLE
+         ===================================================================== */
+      const motionBtn = document.getElementById('motionToggle');
+      const motionText = document.getElementById('motionText');
+      let isReducedMotion = false;
+
+      function syncMotionToggle() {
+        document.documentElement.classList.toggle('reduced-motion', isReducedMotion);
+        if (motionBtn) motionBtn.setAttribute('aria-pressed', String(isReducedMotion));
+        if (motionText) motionText.textContent = isReducedMotion ? 'Motion: Off' : 'Motion: On';
+      }
+
+      if (motionBtn) {
+        motionBtn.addEventListener('click', () => {
+          isReducedMotion = !isReducedMotion;
+          syncMotionToggle();
+        });
+      }
+
+      /* =====================================================================
+         AMBIENT CANVAS PARTICLES
+         ===================================================================== */
+      const canvas = document.getElementById('particleCanvas');
+      const ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+      let particles = [];
+
+      function sizeCanvas() {
+        if (!canvas) return;
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+      }
+
+      function initParticles() {
+        if (!canvas) return;
+        const count = Math.min(65, Math.max(20, Math.floor((canvas.width * canvas.height) / 28000)));
+        particles = Array.from({ length: count }, () => ({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height,
+          r: Math.random() * 1.9 + 0.6,
+          vy: -(Math.random() * 0.55 + 0.2),
+          vx: (Math.random() - 0.5) * 0.35,
+          alpha: Math.random() * 0.5 + 0.12,
+          warm: Math.random() > 0.45
+        }));
+      }
+
+      function drawParticles() {
+        if (!canvas || !ctx) return;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        for (let i = 0; i < particles.length; i += 1) {
+          const p = particles[i];
+          if (!isReducedMotion) {
+            p.y += p.vy;
+            p.x += p.vx;
+            if (p.y < -8) {
+              p.y = canvas.height + 8;
+              p.x = Math.random() * canvas.width;
+            }
+            if (p.x < -8) p.x = canvas.width + 8;
+            if (p.x > canvas.width + 8) p.x = -8;
+          }
+
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = p.warm
+            ? `rgba(248, 113, 113, ${p.alpha})`
+            : `rgba(148, 163, 184, ${p.alpha * 0.6})`;
+          ctx.fill();
+        }
+
+        requestAnimationFrame(drawParticles);
+      }
+
+      window.addEventListener('resize', () => {
+        sizeCanvas();
+        initParticles();
+      });
+
+      sizeCanvas();
+      initParticles();
+      drawParticles();
+    })();
+  </script>
+</body>
+</html>
